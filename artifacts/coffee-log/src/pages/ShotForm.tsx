@@ -31,7 +31,7 @@ import { DateTimeInput } from "@/components/ui/date-time-input";
 import { cn } from "@/lib/utils";
 import { TASTE_ZONE_OPTIONS, curatedOptions, curatedScalarOptions, describeAnalysisEligibility, drinkTypeOptionsFromSettings } from "@/lib/selector-options";
 import { calculateDoseCorrection, roundToTenth } from "@/lib/dose-correction";
-import { describeGrindStep, grindDecimalsFor, grindStepFor } from "@/lib/grind-step";
+import { describeGrindStep, grindDecimalsFor, grindStepFor, nextGrindSetting } from "@/lib/grind-step";
 import {
   SYSTEM_PHASE_EXPERIMENT_OPTIONS_SETTINGS_KEY,
   SYSTEM_PHASE_NAME_OPTIONS_SETTINGS_KEY,
@@ -361,6 +361,7 @@ function NumberStepper({
   className,
   decimals,
   disabled,
+  nextValue,
 }: {
   field: SeedableNumberField;
   step: number;
@@ -373,6 +374,8 @@ function NumberStepper({
   decimals?: number;
   /** Greys out the box and its +/- buttons (used while Not Rated is ticked). */
   disabled?: boolean;
+  /** Overrides the +/- arithmetic (grind markers roll over to the next integer). */
+  nextValue?: (base: number, direction: 1 | -1) => number;
 }) {
   const currentNumeric = (): number | undefined => {
     if (field.value === undefined || field.value === null || field.value === "") return undefined;
@@ -395,7 +398,9 @@ function NumberStepper({
   const adjust = (direction: 1 | -1) => {
     seededRef.current = null;
     const base = currentNumeric() ?? suggestedNumeric() ?? 0;
-    let next = decimals != null
+    let next = nextValue
+      ? nextValue(base, direction)
+      : decimals != null
       ? Math.round((base + direction * step) * Math.pow(10, decimals)) / Math.pow(10, decimals)
       : roundToStep(base + direction * step, step);
     if (min !== undefined) next = Math.max(min, next);
@@ -1196,7 +1201,7 @@ export default function ShotForm() {
                   <FormField control={form.control} name="grindSetting" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Grind Setting</FormLabel>
-                      <FormControl><NumberStepper field={field} step={grindStep} decimals={grindDecimals} placeholder={defaultGrindSetting?.toString() ?? "Your setting"} suggestedValue={defaultGrindSetting} /></FormControl>
+                      <FormControl><NumberStepper field={field} step={grindStep} decimals={grindDecimals} nextValue={(base, dir) => nextGrindSetting(base, dir, selectedGrinder)} placeholder={defaultGrindSetting?.toString() ?? "Your setting"} suggestedValue={defaultGrindSetting} /></FormControl>
                       <p className="text-xs text-muted-foreground">{describeGrindStep(selectedGrinder, selectedGrinder ? equipmentLabel(selectedGrinder) : undefined)}</p>
                       <FormMessage />
                     </FormItem>
