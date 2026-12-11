@@ -514,7 +514,11 @@ test("Shot-level System Phase / Experiment is an additive foundation, distinct f
   // "Current System Phase" (default 3). It is still create-only and blank-only,
   // never inferred from Hopper Phase or shot order, and edit mode never sets it.
   assert.match(shotFormSource, /if \(isEditing \|\| settings === undefined \|\| appliedSystemPhaseDefault\.current\) return;/);
-  assert.doesNotMatch(shotFormSource, /setValue\("experimentName"/);
+  // Experiment superseded 2026-10-14 (owner-approved): a new shot starts on the
+  // selected bag's latest shot's Experiment when that shot is in the same System
+  // Phase. Still create-only and blank-only; never inferred from Hopper Phase.
+  assert.match(shotFormSource, /appliedExperimentDefaultFor/);
+  assert.match(shotFormSource, /latestBagShot\.systemPhase === Number\(phase\)/);
 
   // User-visible copy names the distinction from Hopper Phase, spells out the
   // System Phase / Experiment nesting, and states the Natural-18g metric is

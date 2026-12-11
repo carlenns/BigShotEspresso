@@ -975,6 +975,31 @@ export default function ShotForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditing, settings, form]);
 
+  // Experiment carries forward like the other recipe defaults: a new shot starts on
+  // the selected bag's latest shot's Experiment, but only when that shot is in the
+  // same System Phase. Create-only and blank-only, once per bag, so an explicit
+  // choice (or clearing it) is kept. Needs no new API: reads the existing shots list.
+  const { data: latestBagShot } = useQuery({
+    queryKey: ["latest-bag-shot-experiment", selectedBagId],
+    queryFn: () =>
+      fetch(`/api/shots?bagId=${Number(selectedBagId)}&limit=1`)
+        .then((r) => r.json())
+        .then((d: { shots?: Array<{ systemPhase?: number | null; experimentName?: string | null }> }) => d.shots?.[0] ?? null),
+    enabled: !isEditing && !!selectedBagId,
+  });
+  const phaseForExperimentDefault = form.watch("systemPhase");
+  const appliedExperimentDefaultFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (isEditing || !selectedBagId || !latestBagShot || appliedExperimentDefaultFor.current === selectedBagId) return;
+    const phase = phaseForExperimentDefault;
+    if (phase == null || (phase as unknown) === "") return; // wait for the phase default
+    appliedExperimentDefaultFor.current = selectedBagId;
+    if (form.getValues("experimentName")) return;
+    if (latestBagShot.experimentName && latestBagShot.systemPhase === Number(phase)) {
+      form.setValue("experimentName", latestBagShot.experimentName);
+    }
+  }, [isEditing, selectedBagId, latestBagShot, phaseForExperimentDefault, form]);
+
   // GRD-1: grind stepper follows the selected grinder (see lib/grind-step.ts).
   const selectedGrinderId = form.watch("grinderId");
   const selectedGrinder = grinders.find((g) => g.id === Number(selectedGrinderId)) ?? null;
